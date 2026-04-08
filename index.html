@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>カウンセリング理解インベントリー</title>
+<style>
+  body {
+    font-family: sans-serif;
+    line-height: 1.6;
+    background-color: #f4f7f6;
+    color: #333;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+  h1, h2 {
+    text-align: center;
+    color: #2c3e50;
+  }
+  .question-card {
+    background: #fff;
+    padding: 15px 20px;
+    margin-bottom: 15px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  }
+  .question-text {
+    font-weight: bold;
+    margin-bottom: 10px;
+  }
+  .options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+  }
+  .options label {
+    cursor: pointer;
+    font-size: 0.9em;
+  }
+  .btn-container {
+    text-align: center;
+    margin-top: 30px;
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+  }
+  button {
+    background-color: #3498db;
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    font-size: 1.1em;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+  button:hover {
+    background-color: #2980b9;
+  }
+  #output-btn {
+    background-color: #27ae60;
+  }
+  #output-btn:hover {
+    background-color: #219150;
+  }
+  #result-section {
+    display: none;
+    background: #fff;
+    padding: 20px;
+    margin-top: 30px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    margin-bottom: 20px;
+  }
+  th, td {
+    border: 1px solid #ddd;
+    padding: 10px;
+    text-align: center;
+  }
+  th {
+    background-color: #ecf0f1;
+  }
+  .text-left {
+    text-align: left;
+  }
+  .error {
+    color: #e74c3c;
+    text-align: center;
+    font-weight: bold;
+    margin-bottom: 15px;
+  }
+</style>
+</head>
+<body>
+
+  <h1>カウンセリング理解インベントリー</h1>
+
+  <form id="inventory-form">
+    <div id="questions-container"></div>
+    <div id="error-message" class="error"></div>
+    <div class="btn-container">
+      <button type="submit">結果を計算する</button>
+    </div>
+  </form>
+
+  <div id="result-section">
+    <h2>結果（因子別素点）</h2>
+    <table id="result-table">
+      <thead>
+        <tr>
+          <th>因子番号</th>
+          <th class="text-left">因子名</th>
+          <th>素点合計</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div class="btn-container">
+      <button id="output-btn">出力</button>
+    </div>
+  </div>
+
+<script>
+  // 論文資料に基づいた因子の定義 [cite: 50, 53, 54, 55, 56, 57, 58, 66, 67]
+  const factors = {
+    1: "安定・受容",
+    2: "結果重視",
+    3: "自己理解へのサポート",
+    4: "指示性",
+    5: "相互理解",
+    6: "自由に話すことができる場",
+    7: "修理モデル",
+    8: "カウンセリングに対する不信",
+    9: "分かること分かられることへの不安"
+  };
+
+  // 全54項目のリスト [cite: 126-199]
+  const items = [
+    { id: 1, text: "カウンセラーがクライエントと違う考えを持っていたとしても、カウンセラーはクライエントの考えを暖かく聞いてくれる", factor: 1 },
+    { id: 2, text: "カウンセリングを受けると、必ず問題の答えが出る", factor: 2 },
+    { id: 3, text: "クライエントが自分の変化に気づくことができただけでもカウンセリングの意味はある", factor: 3 },
+    { id: 4, text: "カウンセラーは問題についての適切なアドバイスをくれる", factor: 4 },
+    { id: 5, text: "カウンセリングの際、カウンセラーは自分自身に素直である", factor: 5 },
+    { id: 6, text: "カウンセリングにおいてクライエントは何でも話すことができる", factor: 6 },
+    { id: 7, text: "カウンセリングは個室で一対一で行なわれており、重苦しい感じがする", factor: 7 },
+    { id: 8, text: "カウンセリングは何が行なわれているかわからず、不信感がある", factor: 8 },
+    { id: 9, text: "クライエントにとってカウンセリングはいつ自分の本性がばれるかわからないので、不安である", factor: 9 },
+    { id: 10, text: "カウンセラーのクライエントに関する関心は安定しており、どんな内容の話であろうとも、暖かく聞いてくれると思う", factor: 1 },
+    { id: 11, text: "カウンセリングを受ければ、クライエントの持つ問題や悩みは必ず解決する", factor: 2 },
+    { id: 12, text: "カウンセリングとは、クライエントとカウンセラーの共同作業である", factor: 3 },
+    { id: 13, text: "カウンセリングではカウンセラーがクライエントに自信や元気を与えてくれる", factor: 4 },
+    { id: 14, text: "カウンセラーは素直な人であると思う", factor: 5 },
+    { id: 15, text: "カウンセリングの場は話しやすい雰囲気である", factor: 6 },
+    { id: 16, text: "カウンセラーは援助をし、クライエントは援助される者である", factor: 7 },
+    { id: 17, text: "カウンセリングでは何をしているのかさっぱりわからない", factor: 8 },
+    { id: 18, text: "カウンセリングにおいて、クライエントは自分をさらけ出すことへの怖さがある", factor: 9 },
+    { id: 19, text: "カウンセラーはどんなことでも聞いてくれる", factor: 1 },
+    { id: 20, text: "カウンセラーの指示通りにすれば、悩みが解決する", factor: 2 },
+    { id: 21, text: "カウンセリングではクライエントが自分でも気づかないような心の内面に目を向けることができる", factor: 3 },
+    { id: 22, text: "カウンセラーがクライエントを正しい方向へ導いてくれる", factor: 4 },
+    { id: 23, text: "カウンセラーはクライエントに対して、純粋で偽りのない姿で接している", factor: 5 },
+    { id: 24, text: "カウンセリングを受けると、気持ちがすっきりする", factor: 6 },
+    { id: 25, text: "カウンセラーはクライエントの心の病の管理、除去に務める", factor: 7 },
+    { id: 26, text: "カウンセラーはクライエントの気持ちをそのまま尊重する", factor: 1 },
+    { id: 27, text: "カウンセリングで話す内容は、悩みに限定される", factor: 2 },
+    { id: 28, text: "カウンセラーが特にアドバイスをしなくてもクライエントにとっては聞いてもらえるだけで支援となっている", factor: 3 },
+    { id: 29, text: "カウンセリングではカウンセラーがクライエントの心や気持ちをほぐしてくれる", factor: 4 },
+    { id: 30, text: "カウンセラーは、カウンセラー自身の感情を否定しない", factor: 5 },
+    { id: 31, text: "カウンセリングでは自分の悩みや不安を何でも聞いてもらえる", factor: 6 },
+    { id: 32, text: "カウンセラーは、カウンセリングを能率的、効率的に行おうとする", factor: 7 },
+    { id: 33, text: "カウンセラーは一生懸命になって話を聞いてくれる", factor: 1 },
+    { id: 34, text: "カウンセリングを受ければ受ける程、問題は解決していく", factor: 2 },
+    { id: 35, text: "カウンセラーはクライエント自身でも気づかない無意識の部分を引き出してくれる", factor: 3 },
+    { id: 36, text: "カウンセリングでは心の負担を軽くしてくれる", factor: 4 },
+    { id: 37, text: "カウンセラーはクライエントの言葉だけでなく、感じていることもよく分かってくれる", factor: 5 },
+    { id: 38, text: "カウンセリングにおいてクライエントは自分の心の中をそのまま表現できる", factor: 6 },
+    { id: 39, text: "カウンセラーはクライエントの存在を認めてくれる", factor: 1 },
+    { id: 40, text: "カウンセリングは、はっきりとした結果がなければ、成功したといえない", factor: 2 },
+    { id: 41, text: "カウンセリングを受けると、クライエントは自分と向き合うことができる", factor: 3 },
+    { id: 42, text: "カウンセラーはクライエントが感じる気持ちの強度や、微妙な意味合いも理解している", factor: 5 },
+    { id: 43, text: "カウンセラーはゆっくり、静かに話を聞いてくれる", factor: 1 },
+    { id: 44, text: "カウンセリングを受けると、クライエントは自分のことが好きになる", factor: 2 },
+    { id: 45, text: "カウンセリングを受けると、クライエントは自分のことが理解できる", factor: 3 },
+    { id: 46, text: "カウンセリングでは、クライエントは何もおしつけられることはない", factor: 1 },
+    { id: 47, text: "カウンセラーには理解してもらえない気持ちもある", factor: 2 }, // 逆転項目 [cite: 124, 152]
+    { id: 48, text: "カウンセリングでは、クライエントの心の意味の世界が大切とされる", factor: 3 },
+    { id: 49, text: "カウンセリングでのプライバシーは守ってくれる", factor: 1 },
+    { id: 50, text: "カウンセラーはクライエントの表に現れた行動、症状自体より、その意味に着目する", factor: 3 },
+    { id: 51, text: "カウンセリングにおいて話される内容は、外部の人には知らされないという秘密性によってクライエントは守られているような気がする", factor: 1 },
+    { id: 52, text: "カウンセラーはクライエントが自分と向き合うための援助をしてくれる", factor: 3 },
+    { id: 53, text: "カウンセラーはクライエントに指示を出すよりも、クライエントが動き出すのを「待つ」", factor: 1 },
+    { id: 54, text: "カウンセラーは、クライエントの気持ちを整理するのを手伝ってくれる", factor: 1 }
+  ];
+
+  // 5件法のラベル定義 [cite: 124]
+  const choices = [
+    { value: 5, label: "あてはまる" },
+    { value: 4, label: "ややあてはまる" },
+    { value: 3, label: "どちらともいえない" },
+    { value: 2, label: "ややあてはまらない" },
+    { value: 1, label: "あてはまらない" }
+  ];
+
+  const container = document.getElementById('questions-container');
+  let currentResults = {}; // 出力用に結果を保持
+
+  // 質問の自動生成
+  items.forEach((item) => {
+    const card = document.createElement('div');
+    card.className = 'question-card';
+    
+    const text = document.createElement('div');
+    text.className = 'question-text';
+    text.textContent = `Q${item.id}. ${item.text}`;
+    card.appendChild(text);
+
+    const optionsDiv = document.createElement('div');
+    optionsDiv.className = 'options';
+
+    choices.forEach(choice => {
+      const label = document.createElement('label');
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = `q${item.id}`;
+      radio.value = choice.value;
+      radio.required = true;
+      
+      label.appendChild(radio);
+      label.appendChild(document.createTextNode(` ${choice.label} `));
+      optionsDiv.appendChild(label);
+    });
+
+    card.appendChild(optionsDiv);
+    container.appendChild(card);
+  });
+
+  // フォーム送信処理（計算）
+  document.getElementById('inventory-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    document.getElementById('error-message').textContent = '';
+
+    const formData = new FormData(this);
+    let factorScores = { 1:0, 2:0, 3:0, 4:0, 5:0, 6:0, 7:0, 8:0, 9:0 };
+
+    items.forEach(item => {
+      const val = formData.get(`q${item.id}`);
+      let score = parseInt(val, 10);
+      // Q47は逆転項目 [cite: 124]
+      if (item.id === 47) {
+        score = 6 - score;
+      }
+      factorScores[item.factor] += score;
+    });
+
+    currentResults = factorScores;
+
+    // 結果テーブルの生成
+    const tbody = document.querySelector('#result-table tbody');
+    tbody.innerHTML = '';
+    for (let i = 1; i <= 9; i++) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>因子 ${i}</td>
+        <td class="text-left">${factors[i]}</td>
+        <td><strong>${factorScores[i]}</strong></td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    document.getElementById('result-section').style.display = 'block';
+    document.getElementById('result-section').scrollIntoView({ behavior: 'smooth' });
+  });
+
+  // テキストファイル出力処理
+  document.getElementById('output-btn').addEventListener('click', function() {
+    let textContent = "カウンセリング理解インベントリー 結果\n";
+    textContent += "------------------------------------------\n";
+    textContent += "因子別素点結果:\n\n";
+
+    for (let i = 1; i <= 9; i++) {
+      textContent += `因子${i} [${factors[i]}]: ${currentResults[i]} 点\n`;
+    }
+    
+    textContent += "\n------------------------------------------\n";
+    textContent += "（出典: 坂中正義(2005). カウンセリングはどのように理解されているか. 福岡教育大学紀要）";
+
+    const blob = new Blob([textContent], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'counseling_results.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+</script>
+
+</body>
+</html>
